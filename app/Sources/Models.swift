@@ -8,8 +8,8 @@ enum OperationMode: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .cleanSlate: return "Clean Slate Migration (Erase & Restore Slices)"
-        case .inPlaceShrink: return "In-Place iMessage Shrink (No Wipe!)"
+        case .cleanSlate: return "Custom Slices (All-in-One Restore)"
+        case .inPlaceShrink: return "In-Place iMessage Shrink"
         }
     }
 }

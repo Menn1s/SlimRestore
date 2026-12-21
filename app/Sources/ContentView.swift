@@ -523,20 +523,17 @@ private struct InspectAndSelectView: View {
                                     state.applyPresetPhotosMessagesKeychainWifi()
                                 }
                                 .controlSize(.small)
+                                Button("All Core Data (No iMessage Images) ★") {
+                                    state.applyPresetAllCoreNoIMessageImages()
+                                }
+                                .controlSize(.small)
+                                .buttonStyle(.borderedProminent)
                                 Button("Photos + Messages Only") {
                                     state.applyPresetPhotosMessagesOnly()
                                 }
                                 .controlSize(.small)
-                                Button("Texts Only (Delete iMessage Images)") {
-                                    state.applyPresetTextsNoIMessageImages()
-                                }
-                                .controlSize(.small)
-                                Button("Layout & Settings Only (No Wipe)") {
+                                Button("Layout & Settings Only") {
                                     state.applyPresetLayoutAndSettingsOnly()
-                                }
-                                .controlSize(.small)
-                                Button("Photos + Layout & Settings (No Wipe)") {
-                                    state.applyPresetPhotosAndLayoutOnly()
                                 }
                                 .controlSize(.small)
                                 Spacer()
@@ -996,13 +993,13 @@ private struct WipeAndRestoreView: View {
                 HeaderBlock(
                     title: state.isInPlaceResult
                         ? "Apply In-Place iMessage Shrink (No Wipe)"
-                        : (state.isLayoutOnlyResult
+                        : (state.isNoWipeRestore
                             ? "Restore Selected Slices (No Wipe)"
                             : "Erase iPhone & Restore Selected Data"),
                     subtitle: state.isInPlaceResult
                         ? "No factory erase needed. Streams only your cleaned sms.db + 0-byte image overwrites (plus Home Screen layout & settings if enabled) and protects your Camera Roll."
-                        : (state.isLayoutOnlyResult
-                            ? "No factory erase needed. Restores your selected Photos / Home Screen layout & settings without touching your cleaned Messages or installed apps."
+                        : (state.isNoWipeRestore
+                            ? "No factory erase needed. Restores all checked core slices in one unified pass while leaving your installed third-party apps untouched."
                             : "Follow the pre-flight checklist on your iPhone 16 Pro, then stream your verified pruned backup directly over USB.")
                 )
 
@@ -1109,7 +1106,7 @@ private struct WipeAndRestoreView: View {
                                 Label(
                                     state.isInPlaceResult
                                         ? "Apply In-Place iMessage Shrink (No Wipe)"
-                                        : (state.isLayoutOnlyResult
+                                        : (state.isNoWipeRestore
                                             ? "Restore Selected Slices (No Wipe)"
                                             : "Restore Pruned Backup to iPhone"),
                                     systemImage: "arrow.down.to.line.compact"

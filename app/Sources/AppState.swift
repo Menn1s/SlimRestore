@@ -102,7 +102,9 @@ final class AppState: ObservableObject {
     }
 
     var isNoWipeRestore: Bool {
-        isInPlaceResult || isLayoutOnlyResult
+        // Any restore with RemoveItemsNotRestored=false can run without erasing the iPhone
+        // (keeping installed third-party apps untouched) or on a freshly wiped iPhone.
+        isInPlaceResult || isLayoutOnlyResult || !restoreRemoveMissing
     }
 
     var estimatedSelectedBytes: Int64 {
@@ -363,6 +365,32 @@ final class AppState: ObservableObject {
         selectedAppBundleIDs = []
         stripIMessageImages = false
         stripIMessageVideos = false
+    }
+
+    func applyPresetAllCoreNoIMessageImages() {
+        operationMode = .cleanSlate
+        var set: Set<String> = [
+            "photos",
+            "messages",
+            "wifi_bluetooth",
+            "contacts",
+            "call_history",
+            "calendars_reminders",
+            "voice_memos",
+            "safari",
+            "wallet",
+            "layout_settings",
+        ]
+        if analysis?.summary.isEncrypted == true {
+            set.insert("keychain")
+            set.insert("health")
+        }
+        selectedSliceIDs = set
+        selectedAppBundleIDs = []
+        stripIMessageImages = true
+        stripIMessageVideos = false
+        preserveIMessageStickers = true
+        deleteEmptyMediaMessages = true
     }
 
     func applyPresetPhotosAndLayoutOnly() {

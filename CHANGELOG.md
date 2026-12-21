@@ -2,6 +2,12 @@
 
 All notable changes to **iPhone Backup Slicer** are documented in this file.
 
+## [0.2.2] - 2026-12-20
+
+### Improved
+- **All-in-One "All Core Data (No iMessage Images) ★" preset** in Step 2: Bundles Photos, cleaned Messages (texts & stickers, all iMessage images stripped), Home Screen Layout & Settings, Keychain, Wi-Fi/Bluetooth, Contacts, Call History, Health, Calendars/Reminders, Voice Memos, Safari, and Wallet into a single unified restore so iOS 27’s per-domain replacement (`HomeDomain`) never drops sibling slices.
+- Renamed workflow tabs clearly (**Custom Slices (All-in-One Restore)** vs **In-Place iMessage Shrink**) and enabled No-Wipe restore flow whenever `RemoveItemsNotRestored = false`.
+
 ## [0.2.1] - 2026-12-20
 
 ### Fixed
