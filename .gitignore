@@ -1,0 +1,23 @@
+# Python virtualenv & caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# SwiftPM / compiled app bundle
+app/.build/
+iPhone Backup Slicer.app/
+
+# macOS & editor clutter
+.DS_Store
+*.swp
+*.swo
+.vscode/
+
+# Safety: never commit any iOS backup data if placed inside repo
+*Backup*/
+Manifest.db*
+Manifest.plist
+Info.plist
+Status.plist
+!app/Info.plist
