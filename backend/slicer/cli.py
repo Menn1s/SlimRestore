@@ -153,6 +153,12 @@ def cmd_restore(args: argparse.Namespace) -> int:
     elif args.skip_apps == "false":
         skip_apps_flag = False
 
+    preserve_camera_roll_flag: Optional[bool] = None
+    if args.preserve_camera_roll == "true":
+        preserve_camera_roll_flag = True
+    elif args.preserve_camera_roll == "false":
+        preserve_camera_roll_flag = False
+
     res = asyncio.run(
         restore_pruned_backup(
             udid=args.udid,
@@ -164,6 +170,7 @@ def cmd_restore(args: argparse.Namespace) -> int:
             copy=args.copy_backup,
             reboot=args.reboot,
             skip_apps=skip_apps_flag,
+            preserve_camera_roll=preserve_camera_roll_flag,
             progress_callback=lambda pct, msg: emit_event("progress", percent=round(pct, 1), message=msg),
         )
     )
@@ -234,6 +241,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_rs.add_argument("--password", default=None, help="Backup password (or SLICER_BACKUP_PASSWORD env)")
     p_rs.add_argument("--system", choices=["auto", "true", "false"], default="auto")
     p_rs.add_argument("--skip-apps", choices=["auto", "true", "false"], default="auto")
+    p_rs.add_argument("--preserve-camera-roll", choices=["auto", "true", "false"], default="auto")
     p_rs.add_argument("--preserve-settings", action=argparse.BooleanOptionalAction, default=True)
     p_rs.add_argument("--remove-missing", action=argparse.BooleanOptionalAction, default=False)
     p_rs.add_argument("--copy-backup", action=argparse.BooleanOptionalAction, default=False)

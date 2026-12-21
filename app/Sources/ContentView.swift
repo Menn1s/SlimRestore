@@ -535,6 +535,10 @@ private struct InspectAndSelectView: View {
                                     state.applyPresetLayoutAndSettingsOnly()
                                 }
                                 .controlSize(.small)
+                                Button("Photos + Layout & Settings (No Wipe)") {
+                                    state.applyPresetPhotosAndLayoutOnly()
+                                }
+                                .controlSize(.small)
                                 Spacer()
                                 Toggle("Include regenerable photo thumbnails", isOn: $state.includePhotoThumbnails)
                                     .controlSize(.small)
@@ -993,12 +997,12 @@ private struct WipeAndRestoreView: View {
                     title: state.isInPlaceResult
                         ? "Apply In-Place iMessage Shrink (No Wipe)"
                         : (state.isLayoutOnlyResult
-                            ? "Restore Home Screen Layout & Settings (No Wipe)"
+                            ? "Restore Selected Slices (No Wipe)"
                             : "Erase iPhone & Restore Selected Data"),
                     subtitle: state.isInPlaceResult
-                        ? "No factory erase needed. Streams only your cleaned sms.db + 0-byte image overwrites (plus Home Screen layout & settings if enabled) over USB."
+                        ? "No factory erase needed. Streams only your cleaned sms.db + 0-byte image overwrites (plus Home Screen layout & settings if enabled) and protects your Camera Roll."
                         : (state.isLayoutOnlyResult
-                            ? "No factory erase needed. Restores your saved Home Screen icon locations, folders, widgets, and iOS settings without touching your cleaned Messages, Photos, or apps."
+                            ? "No factory erase needed. Restores your selected Photos / Home Screen layout & settings without touching your cleaned Messages or installed apps."
                             : "Follow the pre-flight checklist on your iPhone 16 Pro, then stream your verified pruned backup directly over USB.")
                 )
 
@@ -1106,7 +1110,7 @@ private struct WipeAndRestoreView: View {
                                     state.isInPlaceResult
                                         ? "Apply In-Place iMessage Shrink (No Wipe)"
                                         : (state.isLayoutOnlyResult
-                                            ? "Restore Layout & Settings (No Wipe)"
+                                            ? "Restore Selected Slices (No Wipe)"
                                             : "Restore Pruned Backup to iPhone"),
                                     systemImage: "arrow.down.to.line.compact"
                                 )

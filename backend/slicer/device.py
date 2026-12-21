@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 import plistlib
+import sqlite3
 import tempfile
+from contextlib import closing
 from pathlib import Path
 from typing import Any, Callable, Optional
 
 from pymobiledevice3 import usbmux
 from pymobiledevice3.lockdown import create_using_usbmux
+from pymobiledevice3.services.afc import AfcService
 from pymobiledevice3.services.mobilebackup2 import Mobilebackup2Service
+from pymobiledevice3.services.notification_proxy import NotificationProxyService
+
+from .crypto import open_decrypted_manifest_db
 
 # Human-readable marketing names for recent iPhone models
 PRODUCT_TYPE_NAMES: dict[str, str] = {
@@ -206,6 +212,79 @@ async def create_device_backup(
             }
 
 
+class SlicerMobilebackup2Service(Mobilebackup2Service):
+    """Mobilebackup2Service subclass that explicitly passes RestorePreserveCameraRoll.
+
+    pymobiledevice3's stock restore() omits RestorePreserveCameraRoll from the MobileBackup2
+    options dictionary, causing BackupAgent2 on iOS to wipe /Media/DCIM whenever a partial
+    backup does not contain CameraRollDomain.
+    """
+
+    async def restore_with_camera_roll_option(
+        self,
+        backup_directory: Path,
+        source: str,
+        system: bool = False,
+        reboot: bool = True,
+        copy: bool = False,
+        settings: bool = True,
+        remove: bool = False,
+        preserve_camera_roll: bool = True,
+        password: str = "",
+        progress_callback: Callable[[Any], None] = lambda x: None,
+        skip_apps: bool = False,
+    ) -> None:
+        self._assert_backup_exists(backup_directory, source)
+        async with (
+            self.device_link(backup_directory) as dl,
+            NotificationProxyService(self.lockdown) as notification_proxy,
+            AfcService(self.lockdown) as afc,
+            self._backup_lock(afc, notification_proxy),
+        ):
+            manifest_plist_path = backup_directory / source / "Manifest.plist"
+            manifest = plistlib.loads(manifest_plist_path.read_bytes())
+            is_encrypted = bool(manifest.get("IsEncrypted", False))
+            options: dict[str, Any] = {
+                "RestoreShouldReboot": reboot,
+                "RestoreDontCopyBackup": not copy,
+                "RestorePreserveSettings": settings,
+                "RestoreSystemFiles": system,
+                "RemoveItemsNotRestored": remove,
+                "RestorePreserveCameraRoll": preserve_camera_roll,
+            }
+            if is_encrypted:
+                if not password:
+                    raise ValueError("Backup is encrypted; backup password is required for restore.")
+                options["Password"] = password
+            await dl.send_process_message({
+                "MessageName": "Restore",
+                "TargetIdentifier": self.lockdown.udid,
+                "SourceIdentifier": source,
+                "Options": options,
+            })
+
+            applications = None
+            if not skip_apps:
+                info_plist_path = backup_directory / source / "Info.plist"
+                applications = plistlib.loads(info_plist_path.read_bytes()).get("Applications")
+            await self._request_app_reinstall(afc, applications)
+
+            await dl.dl_loop(progress_callback)
+
+
+def _backup_contains_camera_roll(backup_dir: Path, password: str) -> bool:
+    """Return True if the backup's Manifest.db contains any CameraRollDomain files."""
+    try:
+        with open_decrypted_manifest_db(backup_dir, password=password or None) as (sqlite_path, _, _):
+            with closing(sqlite3.connect(f"file:{sqlite_path}?mode=ro", uri=True)) as conn:
+                row = conn.execute(
+                    "SELECT 1 FROM Files WHERE domain = 'CameraRollDomain' AND flags = 1 LIMIT 1"
+                ).fetchone()
+                return row is not None
+    except Exception:
+        return False
+
+
 def _detect_restore_flags(backup_dir: Path) -> tuple[bool, bool]:
     """Inspect backup metadata to choose safe defaults for ``(system, skip_apps)``.
 
@@ -246,6 +325,7 @@ async def restore_pruned_backup(
     copy: bool = False,
     reboot: bool = True,
     skip_apps: Optional[bool] = None,
+    preserve_camera_roll: Optional[bool] = None,
     progress_callback: Optional[Callable[[float, str], None]] = None,
 ) -> dict[str, Any]:
     """Push a pruned (or full) backup to the connected iPhone via MobileBackup2.
@@ -253,6 +333,8 @@ async def restore_pruned_backup(
     For a clean-slate pruned restore onto a freshly erased iPhone:
       - ``copy=False`` sets ``RestoreDontCopyBackup=True`` (streams directly without staging a duplicate).
       - ``remove=False`` sets ``RemoveItemsNotRestored=False`` (additive partial restore).
+      - ``preserve_camera_roll=True`` (auto-enabled when CameraRollDomain is NOT in the backup)
+        prevents BackupAgent2 from wiping /Media/DCIM during partial restores.
       - ``system=True`` allows KeychainDomain & SystemPreferencesDomain (Wi-Fi/Bluetooth) to apply.
       - ``skip_apps=True`` (when 0 third-party apps were selected) prevents unwanted App Store re-downloads.
     """
@@ -263,6 +345,10 @@ async def restore_pruned_backup(
     detected_system, detected_skip_apps = _detect_restore_flags(backup_dir)
     use_system = detected_system if system is None else system
     use_skip_apps = detected_skip_apps if skip_apps is None else skip_apps
+    if preserve_camera_roll is None:
+        use_preserve_camera_roll = not _backup_contains_camera_roll(backup_dir, password)
+    else:
+        use_preserve_camera_roll = preserve_camera_roll
 
     parent_dir = backup_dir.parent
     source_folder_name = backup_dir.name
@@ -270,8 +356,8 @@ async def restore_pruned_backup(
     if progress_callback:
         progress_callback(
             0.0,
-            f"Starting MobileBackup2 restore (system={use_system}, settings={settings}, "
-            f"remove={remove}, copy={copy}, skip_apps={use_skip_apps})...",
+            f"Starting MobileBackup2 restore (system={use_system}, preserve_settings={settings}, "
+            f"preserve_camera_roll={use_preserve_camera_roll}, remove={remove}, copy={copy}, skip_apps={use_skip_apps})...",
         )
 
     last_reported = -1.0
@@ -288,8 +374,8 @@ async def restore_pruned_backup(
                 progress_callback(val, f"Restoring selected data to iPhone ({val:.1f}%)...")
 
     async with await create_using_usbmux(serial=udid, autopair=True) as lockdown:
-        async with Mobilebackup2Service(lockdown) as mb2:
-            await mb2.restore(
+        async with SlicerMobilebackup2Service(lockdown) as mb2:
+            await mb2.restore_with_camera_roll_option(
                 backup_directory=parent_dir,
                 source=source_folder_name,
                 system=use_system,
@@ -297,6 +383,7 @@ async def restore_pruned_backup(
                 copy=copy,
                 settings=settings,
                 remove=remove,
+                preserve_camera_roll=use_preserve_camera_roll,
                 password=password,
                 progress_callback=on_progress,
                 skip_apps=use_skip_apps,
@@ -314,6 +401,7 @@ async def restore_pruned_backup(
         "options": {
             "system": use_system,
             "settings": settings,
+            "preserve_camera_roll": use_preserve_camera_roll,
             "remove": remove,
             "copy": copy,
             "reboot": reboot,

@@ -2,6 +2,14 @@
 
 All notable changes to **iPhone Backup Slicer** are documented in this file.
 
+## [0.2.1] - 2026-12-20
+
+### Fixed
+- **Critical Camera Roll preservation bug during partial restores** (`backend/slicer/device.py`): `pymobiledevice3`’s stock `Mobilebackup2Service.restore()` omits `RestorePreserveCameraRoll` from the `MobileBackup2` options dictionary, causing `BackupAgent2` on iOS to clear `/Media/DCIM` whenever `CameraRollDomain` is absent from a partial backup. Added `SlicerMobilebackup2Service` to explicitly pass `RestorePreserveCameraRoll: true` whenever `CameraRollDomain` is not in the restore payload (and `false` when restoring Photos).
+
+### Added
+- **Photos + Layout & Settings (No Wipe)** 1-click preset in Step 2 to restore your Camera Roll, albums, edits, and Home Screen layout without touching your cleaned Messages or installed apps.
+
 ## [0.2.0] - 2026-12-20
 
 ### Added

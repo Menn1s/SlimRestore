@@ -98,7 +98,7 @@ final class AppState: ObservableObject {
         let slices = Set(res.selectedSlices)
         return res.selectedApps.isEmpty
             && !slices.isEmpty
-            && slices.isSubset(of: ["layout_settings", "wifi_bluetooth", "keychain"])
+            && slices.isSubset(of: ["photos", "layout_settings", "wifi_bluetooth", "keychain"])
     }
 
     var isNoWipeRestore: Bool {
@@ -365,6 +365,14 @@ final class AppState: ObservableObject {
         stripIMessageVideos = false
     }
 
+    func applyPresetPhotosAndLayoutOnly() {
+        operationMode = .cleanSlate
+        selectedSliceIDs = ["photos", "layout_settings", "wifi_bluetooth"]
+        selectedAppBundleIDs = []
+        stripIMessageImages = false
+        stripIMessageVideos = false
+    }
+
     // MARK: - Step 3 Actions
 
     func buildPrunedBackup() async {
@@ -493,6 +501,9 @@ final class AppState: ObservableObject {
                 skipAppsArg = (pruneResult?.selectedApps.isEmpty ?? true) ? "true" : "false"
             }
 
+            let includesPhotos = pruneResult?.selectedSlices.contains("photos") == true
+            let preserveCameraRollArg = includesPhotos ? "false" : "true"
+
             let args = [
                 "restore",
                 "--udid", dev.udid,
@@ -503,6 +514,7 @@ final class AppState: ObservableObject {
                 restoreCopyBackup ? "--copy-backup" : "--no-copy-backup",
                 restoreReboot ? "--reboot" : "--no-reboot",
                 "--skip-apps", skipAppsArg,
+                "--preserve-camera-roll", preserveCameraRollArg,
             ]
 
             var env: [String: String] = [:]
