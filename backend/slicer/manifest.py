@@ -175,27 +175,27 @@ def _match_wallet(domain: str, rel: str) -> bool:
 
 
 def _match_layout_settings(domain: str, rel: str) -> bool:
+    low_rel = rel.lower()
+    # Never carry over PosterBoard / PaperBoard / wallpaper / Focus state — partial restores of
+    # those files can deadlock PRBPosterExtensionDataStore and freeze Add New Wallpaper.
+    if any(tok in low_rel for tok in ("posterboard", "paperboard", "wallpaper", "lockbackground", "donotdisturb", "focus")):
+        return False
+
     if domain == "HomeDomain":
-        # Note: intentionally exclude Library/PosterBoard and Library/DoNotDisturb because
-        # restoring partial PosterBoard/Focus containers across a partial restore can
-        # deadlock iOS's Add New Wallpaper sheet (PRBPosterExtensionDataStore mismatch).
+        if _path_is_or_under(rel, "Library/SpringBoard"):
+            return "iconstate" in low_rel
         for prefix in (
-            "Library/SpringBoard",
             "Library/Preferences",
             "Library/BulletinBoard",
             "Library/UserNotifications",
             "Library/ControlCenter",
             "Library/Keyboard",
-            "Library/Chrono",
             "Library/ConfigurationProfiles",
         ):
             if _path_is_or_under(rel, prefix):
                 return True
         return False
     if domain == "SystemPreferencesDomain":
-        return True
-    low = domain.lower()
-    if any(tok in low for tok in ("chronod", "springboard")):
         return True
     return False
 

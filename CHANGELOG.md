@@ -2,6 +2,11 @@
 
 All notable changes to **iPhone Backup Slicer** are documented in this file.
 
+## [0.2.4] - 2026-12-24
+
+### Fixed
+- **Hardened `layout_settings` filter** (`backend/slicer/manifest.py`): Explicitly filters out any `*PosterBoard*`, `*PaperBoard*`, `*wallpaper*`, `*LockBackground*`, `*DoNotDisturb*`, and `*Focus*` preference/SpringBoard files, keeping only `IconState*.plist` from `Library/SpringBoard` so clean-slate restores always boot with a pristine wallpaper & Focus database.
+
 ## [0.2.3] - 2026-12-24
 
 ### Fixed
