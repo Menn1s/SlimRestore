@@ -2,6 +2,12 @@
 
 All notable changes to **iPhone Backup Slicer** are documented in this file.
 
+## [0.2.5] - 2026-12-24
+
+### Improved
+- **Third-Party Apps Select All / Deselect All** (`app/Sources/ContentView.swift`, `app/Sources/AppState.swift`): Added 1-click *Select All* and *Deselect All* buttons, a live selected-count badge, and switched to `LazyVStack` with no 80-app cap so all installed apps can be selected cleanly.
+- **Unclipped Quick Preset buttons + rich tooltips**: Split Quick Presets into two clean non-truncating rows with `.fixedSize` and detailed hover tooltips describing exactly what each preset includes and excludes.
+
 ## [0.2.4] - 2026-12-24
 
 ### Fixed

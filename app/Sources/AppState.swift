@@ -367,6 +367,22 @@ final class AppState: ObservableObject {
         stripIMessageVideos = false
     }
 
+    func selectAllFilteredApps() {
+        for app in filteredApps {
+            selectedAppBundleIDs.insert(app.bundleId)
+        }
+    }
+
+    func deselectAllFilteredApps() {
+        if appSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            selectedAppBundleIDs.removeAll()
+        } else {
+            for app in filteredApps {
+                selectedAppBundleIDs.remove(app.bundleId)
+            }
+        }
+    }
+
     func applyPresetAllCoreNoIMessageImages() {
         operationMode = .cleanSlate
         var set: Set<String> = [

@@ -515,33 +515,54 @@ private struct InspectAndSelectView: View {
                             }
                             .frame(height: 10)
 
-                            HStack(spacing: 8) {
-                                Text("Quick Presets:")
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Quick Presets (hover any button for details):")
                                     .font(.caption.bold())
                                     .foregroundStyle(.secondary)
-                                Button("Photos + Messages + Keychain & Wi-Fi") {
-                                    state.applyPresetPhotosMessagesKeychainWifi()
-                                }
-                                .controlSize(.small)
-                                Button("All Core Data (No iMessage Images) ★") {
-                                    state.applyPresetAllCoreNoIMessageImages()
-                                }
-                                .controlSize(.small)
-                                .buttonStyle(.borderedProminent)
-                                Button("Photos + Messages Only") {
-                                    state.applyPresetPhotosMessagesOnly()
-                                }
-                                .controlSize(.small)
-                                Button("Layout & Settings Only") {
-                                    state.applyPresetLayoutAndSettingsOnly()
-                                }
-                                .controlSize(.small)
-                                Spacer()
-                                Toggle("Include regenerable photo thumbnails", isOn: $state.includePhotoThumbnails)
-                                    .controlSize(.small)
-                                    .onChange(of: state.includePhotoThumbnails) { _, _ in
-                                        Task { await state.analyzeSelectedBackup() }
+
+                                HStack(spacing: 8) {
+                                    Button("All Core Data (No iMessage Images) ★") {
+                                        state.applyPresetAllCoreNoIMessageImages()
                                     }
+                                    .controlSize(.small)
+                                    .buttonStyle(.borderedProminent)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .help("Selects Photos, Messages (with ALL iMessage images stripped & stickers/texts preserved), Home Screen icon layout & safe settings (no PosterBoard/wallpaper files), Keychain, Wi-Fi/Bluetooth, Contacts, Call History, Health, Calendars, Voice Memos, Safari & Wallet. Leaves Local Notes unchecked for iCloud.")
+
+                                    Button("Photos + Messages + Keychain & Wi-Fi") {
+                                        state.applyPresetPhotosMessagesKeychainWifi()
+                                    }
+                                    .controlSize(.small)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .help("Minimal clean slate: keeps Photos & Videos, full Messages (with attachments), Keychain/Passwords, Wi-Fi/Bluetooth, and Contacts while starting Settings & Apps fresh.")
+
+                                    Spacer()
+                                }
+
+                                HStack(spacing: 8) {
+                                    Button("Photos + Messages Only") {
+                                        state.applyPresetPhotosMessagesOnly()
+                                    }
+                                    .controlSize(.small)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .help("Bare minimum: keeps only Photos & Videos and Messages; starts everything else from scratch.")
+
+                                    Button("Layout & Settings Only") {
+                                        state.applyPresetLayoutAndSettingsOnly()
+                                    }
+                                    .controlSize(.small)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .help("Selects only Home Screen icon layout (IconState.plist), safe iOS preferences (excluding PosterBoard/wallpapers), and Wi-Fi/Bluetooth.")
+
+                                    Spacer()
+
+                                    Toggle("Include regenerable photo thumbnails", isOn: $state.includePhotoThumbnails)
+                                        .controlSize(.small)
+                                        .help("Off by default to save space — iOS automatically regenerates PhotoData/Thumbnails cleanly on its own.")
+                                        .onChange(of: state.includePhotoThumbnails) { _, _ in
+                                            Task { await state.analyzeSelectedBackup() }
+                                        }
+                                }
                             }
                         }
                         .padding(6)
@@ -632,13 +653,35 @@ private struct InspectAndSelectView: View {
                     // Third-Party Apps (Optional Cherry-Pick)
                     GroupBox {
                         VStack(alignment: .leading, spacing: 10) {
-                            HStack {
-                                Label("Third-Party Apps (All Off by Default for a Fresh Start)", systemImage: "app.badge.checkmark")
+                            HStack(spacing: 8) {
+                                Label("Third-Party Apps", systemImage: "app.badge.checkmark")
                                     .font(.headline)
+                                Text("\(state.selectedAppBundleIDs.count) / \(report.apps.count) selected")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(.quaternary, in: Capsule())
                                 Spacer()
+                                Button("Select All") {
+                                    state.selectAllFilteredApps()
+                                }
+                                .controlSize(.small)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .help("Select all apps currently shown in the list below (auto-reinstalls them from the App Store with their backed-up data after restore).")
+                                .disabled(state.filteredApps.isEmpty)
+
+                                Button("Deselect All") {
+                                    state.deselectAllFilteredApps()
+                                }
+                                .controlSize(.small)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .help("Uncheck all apps currently shown in the list below.")
+                                .disabled(state.selectedAppBundleIDs.isEmpty)
+
                                 TextField("Filter apps…", text: $state.appSearchText)
                                     .textFieldStyle(.roundedBorder)
-                                    .frame(width: 220)
+                                    .frame(width: 200)
                             }
 
                             if state.filteredApps.isEmpty {
@@ -646,8 +689,8 @@ private struct InspectAndSelectView: View {
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             } else {
-                                VStack(spacing: 0) {
-                                    ForEach(state.filteredApps.prefix(80)) { app in
+                                LazyVStack(spacing: 0) {
+                                    ForEach(state.filteredApps) { app in
                                         let isOn = Binding<Bool>(
                                             get: { state.selectedAppBundleIDs.contains(app.bundleId) },
                                             set: { checked in
