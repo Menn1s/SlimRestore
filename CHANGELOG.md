@@ -2,6 +2,11 @@
 
 All notable changes to **iPhone Backup Slicer** are documented in this file.
 
+## [0.2.3] - 2026-12-24
+
+### Fixed
+- **Exclude `PosterBoard` & `DoNotDisturb` from `layout_settings` slice** (`backend/slicer/manifest.py`): Restoring partial `PosterBoard` / Focus containers across a partial restore can corrupt iOS’s wallpaper gallery (`PRBPosterExtensionDataStore`) and freeze the *Add New Wallpaper* sheet. Home Screen icon locations (`IconState.plist`), folders, dock, widgets, Control Center, and preferences are still preserved cleanly without touching `PosterBoard`.
+
 ## [0.2.2] - 2026-12-20
 
 ### Improved

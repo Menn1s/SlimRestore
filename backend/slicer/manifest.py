@@ -176,16 +176,17 @@ def _match_wallet(domain: str, rel: str) -> bool:
 
 def _match_layout_settings(domain: str, rel: str) -> bool:
     if domain == "HomeDomain":
+        # Note: intentionally exclude Library/PosterBoard and Library/DoNotDisturb because
+        # restoring partial PosterBoard/Focus containers across a partial restore can
+        # deadlock iOS's Add New Wallpaper sheet (PRBPosterExtensionDataStore mismatch).
         for prefix in (
             "Library/SpringBoard",
             "Library/Preferences",
             "Library/BulletinBoard",
             "Library/UserNotifications",
             "Library/ControlCenter",
-            "Library/DoNotDisturb",
             "Library/Keyboard",
             "Library/Chrono",
-            "Library/PosterBoard",
             "Library/ConfigurationProfiles",
         ):
             if _path_is_or_under(rel, prefix):
@@ -194,7 +195,7 @@ def _match_layout_settings(domain: str, rel: str) -> bool:
     if domain == "SystemPreferencesDomain":
         return True
     low = domain.lower()
-    if any(tok in low for tok in ("posterboard", "chronod", "springboard")):
+    if any(tok in low for tok in ("chronod", "springboard")):
         return True
     return False
 
@@ -316,7 +317,7 @@ SLICE_DEFINITIONS: tuple[SliceDefinition, ...] = (
     SliceDefinition(
         id="layout_settings",
         title="Home Screen Layout, Widgets & iOS Settings",
-        subtitle="App icon locations, folders, dock, widgets, wallpapers, Focus modes, Control Center & preferences",
+        subtitle="App icon locations, folders, dock, widgets, Control Center & preferences (excludes PosterBoard wallpapers to avoid lockups)",
         icon="apps.iphone",
         default_selected=False,
         requires_encryption=False,
