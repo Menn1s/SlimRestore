@@ -28,7 +28,7 @@ from slicer.crypto import (
     open_decrypted_manifest_with_keybag,
     unlock_keybag,
 )
-from slicer.manifest import analyze_backup
+from slicer.manifest import analyze_backup, discover_local_backups
 from slicer.messages_cleaner import MessageCleanOptions
 from slicer.pruner import build_in_place_imessage_shrink, prune_backup, verify_backup
 
@@ -557,6 +557,13 @@ def test_encrypted_imessage_strip_images_preserves_texts_and_stickers(tmp_path: 
         ("HomeDomain", "Library/SMS/sms.db", 1, sms_plain_bytes),
         ("HomeDomain", "Library/SpringBoard", 2, b""),
         ("HomeDomain", "Library/SpringBoard/IconState.plist", 1, b"ICONLAYOUT" * 20),
+        ("HomeDomain", "Library/SpringBoard/LockBackground.cpbitmap", 1, b"LOCKWALL" * 20),
+        ("HomeDomain", "Library/Preferences", 2, b""),
+        ("HomeDomain", "Library/Preferences/com.apple.PosterBoard.plist", 1, b"POSTERBAD" * 10),
+        ("HomeDomain", "Library/AddressBook", 2, b""),
+        ("HomeDomain", "Library/AddressBook/AddressBook.sqlitedb", 1, b"CONTACTSDB" * 20),
+        ("KeychainDomain", "", 2, b""),
+        ("KeychainDomain", "keychain-backup.plist", 1, b"KEYCHAIN" * 20),
         ("MediaDomain", "", 2, b""),
         ("MediaDomain", "Library", 2, b""),
         ("MediaDomain", "Library/SMS", 2, b""),
@@ -754,7 +761,7 @@ def test_encrypted_imessage_strip_images_preserves_texts_and_stickers(tmp_path: 
                 triggers = [r[0] for r in sconn.execute("SELECT name FROM sqlite_master WHERE type='trigger'").fetchall()]
                 assert "delete_attachment_files" in triggers
 
-    # 4. Also test No-Wipe In-Place Shrink mode (0-byte overwrites + cleaned sms.db + preserved IconState.plist!)
+    # 4. Also test No-Wipe In-Place Shrink mode (0-byte overwrites + cleaned sms.db + protected sibling slices!)
     inplace_dir = tmp_path / "out_inplace" / src_dir.name
     inplace_res = build_in_place_imessage_shrink(
         source_dir=src_dir,
@@ -769,8 +776,10 @@ def test_encrypted_imessage_strip_images_preserves_texts_and_stickers(tmp_path: 
         preserve_layout_settings=True,
     )
     assert inplace_res.mode == "in_place_shrink"
-    assert inplace_res.has_system_files is False
+    assert inplace_res.has_system_files is True
     assert inplace_res.verification["passed"] is True
+    check_names = {c["name"]: c["passed"] for c in inplace_res.verification["checks"]}
+    assert check_names.get("Messages database (sms.db) integrity") is True
     # 3 images + 1 preview .ktx = 4 zero-byte overwrites
     assert inplace_res.zeroed_blobs == 4
     assert inplace_res.dropped_bytes == 5000 + 500 + 4000 + 3000
@@ -786,11 +795,16 @@ def test_encrypted_imessage_strip_images_preserves_texts_and_stickers(tmp_path: 
             assert kept_regular == {
                 ("HomeDomain", "Library/SMS/sms.db"),
                 ("HomeDomain", "Library/SpringBoard/IconState.plist"),
+                ("HomeDomain", "Library/AddressBook/AddressBook.sqlitedb"),
+                ("KeychainDomain", "keychain-backup.plist"),
                 ("MediaDomain", "Library/SMS/Attachments/aa/01/UUID-IMG1/photo1.heic"),
                 ("MediaDomain", "Library/SMS/Attachments/aa/01/UUID-IMG1/photo1-preview.ktx"),
                 ("MediaDomain", "Library/SMS/Attachments/bb/02/UUID-IMG2/sunset.jpg"),
                 ("MediaDomain", "Library/SMS/Attachments/ff/06/UUID-IMG3/caption.jpg"),
             }
+            # PosterBoard & LockBackground must be strictly excluded!
+            assert ("HomeDomain", "Library/SpringBoard/LockBackground.cpbitmap") not in kept_regular
+            assert ("HomeDomain", "Library/Preferences/com.apple.PosterBoard.plist") not in kept_regular
             # Every overwritten image blob must decrypt to exactly 0 bytes with matching Size=0 & Digest=sha1(b"")
             empty_sha1 = hashlib.sha1(b"").digest()
             for fid, dom, rel, blob in file_rows:
@@ -804,4 +818,26 @@ def test_encrypted_imessage_strip_images_preserves_texts_and_stickers(tmp_path: 
                     root = objs[archived["$top"]["root"].data]
                     assert root["Size"] == 0
                     assert objs[root["Digest"].data]["NS.data"] == empty_sha1
+
+
+def test_discover_nested_backups_and_pruned_flag(tmp_path: Path) -> None:
+    backups_root = tmp_path / "Backups"
+    nested_backup = _create_synthetic_backup(backups_root / "backup-20261227-1200", encrypted=False)
+
+    output_root = tmp_path / "iPhoneBackupSlicer-Output"
+    pruned_dir = output_root / "sliced-20261227-1205" / nested_backup.name
+    res = prune_backup(
+        source_dir=nested_backup,
+        output_dir=pruned_dir,
+        selected_slices=["photos"],
+    )
+    assert res.verification["passed"] is True
+
+    discovered = discover_local_backups(extra_roots=[backups_root, output_root])
+    by_path = {d["path"]: d for d in discovered}
+    assert str(nested_backup.resolve()) in by_path or str(nested_backup) in by_path
+    full_entry = by_path.get(str(nested_backup)) or by_path[str(nested_backup.resolve())]
+    pruned_entry = by_path.get(str(pruned_dir)) or by_path[str(pruned_dir.resolve())]
+    assert full_entry["is_pruned"] is False
+    assert pruned_entry["is_pruned"] is True
 

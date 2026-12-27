@@ -8,8 +8,47 @@ enum OperationMode: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .cleanSlate: return "Custom Slices (All-in-One Restore)"
-        case .inPlaceShrink: return "In-Place iMessage Shrink"
+        case .cleanSlate: return "Custom Backup Restore"
+        case .inPlaceShrink: return "Quick iMessage Photo Shrink (No Wipe)"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .cleanSlate:
+            return "Choose exact data & apps to keep — ideal for a fresh start, clearing System Data bloat, or fixing iOS glitches."
+        case .inPlaceShrink:
+            return "Keeps your whole iPhone intact and shrinks iMessage photos/videos to 0 bytes while preserving all texts, stickers, Contacts & Keychain."
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .cleanSlate: return "slider.horizontal.3"
+        case .inPlaceShrink: return "photo.badge.minus"
+        }
+    }
+}
+
+enum RestoreStrategy: String, CaseIterable, Identifiable {
+    case eraseFirst = "erase_first"
+    case keepInstalledApps = "keep_installed_apps"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .eraseFirst: return "Erase iPhone First (Recommended for Clean Slate & Fixing Bugs)"
+        case .keepInstalledApps: return "Keep Installed Apps (No Factory Erase)"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .eraseFirst:
+            return "Factory-resets iOS so corrupted caches, System Data, and broken Wallpaper/Settings databases are rebuilt from scratch, then restores only what you picked."
+        case .keepInstalledApps:
+            return "Streams selected slices onto your current phone without erasing installed apps. Best when you just want to update or recover specific slices."
         }
     }
 }
@@ -24,10 +63,19 @@ enum WizardStep: Int, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .connectAndBackup: return "1. Connect & Back Up"
-        case .inspectAndSelect: return "2. Pick Data Slices"
-        case .buildAndVerify: return "3. Build Pruned Backup"
-        case .wipeAndRestore: return "4. Wipe & Restore"
+        case .connectAndBackup: return "1. Back Up or Pick"
+        case .inspectAndSelect: return "2. Choose What to Keep"
+        case .buildAndVerify: return "3. Build & Verify"
+        case .wipeAndRestore: return "4. Restore to iPhone"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .connectAndBackup: return "Take a safe local backup or choose an existing one"
+        case .inspectAndSelect: return "Pick slices, apps & iMessage media to keep"
+        case .buildAndVerify: return "Create & audit an isolated APFS clone"
+        case .wipeAndRestore: return "Verify device readiness & restore over USB"
         }
     }
 
@@ -55,6 +103,8 @@ struct ConnectedDevice: Codable, Identifiable, Hashable {
     let usedDataBytes: Int64
     let willEncrypt: Bool
     let findMyEnabled: Bool?
+    let activationState: String?
+    let macFreeBytes: Int64?
     let error: String?
 
     var id: String { udid }
@@ -78,6 +128,8 @@ struct ConnectedDevice: Codable, Identifiable, Hashable {
         case usedDataBytes = "used_data_bytes"
         case willEncrypt = "will_encrypt"
         case findMyEnabled = "find_my_enabled"
+        case activationState = "activation_state"
+        case macFreeBytes = "mac_free_bytes"
         case error
     }
 }
@@ -94,6 +146,7 @@ struct BackupSummary: Codable, Identifiable, Hashable {
     let snapshotState: String
     let lastBackupDate: String?
     let hasManifestDb: Bool
+    let isPruned: Bool?
 
     var id: String { path }
 
@@ -108,6 +161,7 @@ struct BackupSummary: Codable, Identifiable, Hashable {
         case snapshotState = "snapshot_state"
         case lastBackupDate = "last_backup_date"
         case hasManifestDb = "has_manifest_db"
+        case isPruned = "is_pruned"
     }
 }
 

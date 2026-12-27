@@ -20,7 +20,6 @@ from .crypto import (
     encrypt_backup_file_bytes,
     encrypt_manifest_db_bytes,
     extract_mbfile_encryption_key,
-    open_decrypted_manifest_db,
     open_decrypted_manifest_with_keybag,
     update_mbfile_blob_metadata,
 )
@@ -186,6 +185,31 @@ def _make_zero_byte_replacement(
     return new_raw, updated_mbfile
 
 
+# Sibling core user slices automatically retained during In-Place iMessage Shrink so
+# iOS 27's per-domain HomeDomain replacement never clears Contacts, Keychain, Health, etc.
+IN_PLACE_PROTECTED_SLICES = (
+    "keychain",
+    "wifi_bluetooth",
+    "contacts",
+    "call_history",
+    "health",
+    "calendars_reminders",
+    "voice_memos",
+    "safari",
+    "wallet",
+)
+
+
+def _matches_in_place_protected_data(domain: str, rel: str, preserve_layout_settings: bool) -> bool:
+    for slice_id in IN_PLACE_PROTECTED_SLICES:
+        sdef = SLICE_BY_ID.get(slice_id)
+        if sdef is not None and sdef.matcher(domain, rel):
+            return True
+    if preserve_layout_settings and _match_layout_settings(domain, rel):
+        return True
+    return False
+
+
 def build_in_place_imessage_shrink(
     source_dir: Path,
     output_dir: Path,
@@ -307,29 +331,52 @@ def build_in_place_imessage_shrink(
                             reclaimed_bytes += int(parse_mbfile_metadata(file_blob).get("Size") or 0)
                             zero_targets.append((file_id, domain, rel, file_blob))
 
-                # Optional: clone Home Screen layout, widgets, wallpapers & iOS settings so Partial Setup keeps them
-                layout_clone_entries: list[tuple[str, str, str, int]] = []  # (file_id, domain, rel, size)
-                layout_bytes = 0
-                if preserve_layout_settings:
-                    for file_id, domain, rel_path, flags, file_blob in rows:
-                        rel = rel_path or ""
-                        if int(flags) != 1:
-                            continue
-                        if domain == SMS_DOMAIN and (rel == SMS_DB_RELPATH or rel in SMS_DB_COMPANIONS):
-                            continue
-                        if _match_layout_settings(domain, rel):
-                            src_blob = source_dir / file_id[:2] / file_id
-                            if src_blob.is_file():
-                                sz = int(parse_mbfile_metadata(file_blob).get("Size") or 0)
-                                layout_clone_entries.append((file_id, domain, rel, sz))
-                                layout_bytes += sz
+                # Automatically clone small sibling core user slices (Contacts, Keychain, Wi-Fi,
+                # Call History, Health, Calendars, Voice Memos, Safari, Wallet) plus optional
+                # safe Home Screen layout & settings so iOS 27's per-domain HomeDomain replacement
+                # never clears other core data during an In-Place iMessage Shrink!
+                preserved_clone_entries: list[tuple[str, str, str, int]] = []  # (file_id, domain, rel, size)
+                preserved_bytes = 0
+                zero_target_keys = {(dom, rel) for _fid, dom, rel, _blob in zero_targets}
+                for file_id, domain, rel_path, flags, file_blob in rows:
+                    rel = rel_path or ""
+                    if int(flags) != 1:
+                        continue
+                    if domain == SMS_DOMAIN and (rel == SMS_DB_RELPATH or rel in SMS_DB_COMPANIONS):
+                        continue
+                    if (domain, rel) in zero_target_keys:
+                        continue
+                    if _matches_in_place_protected_data(domain, rel, preserve_layout_settings):
+                        src_blob = source_dir / file_id[:2] / file_id
+                        if src_blob.is_file():
+                            sz = int(parse_mbfile_metadata(file_blob).get("Size") or 0)
+                            preserved_clone_entries.append((file_id, domain, rel, sz))
+                            preserved_bytes += sz
 
-                # Build minimal kept_keys: cleaned sms.db + zero-byte targets + optional layout/settings + all ancestor dirs
+                # Build kept_keys: cleaned sms.db + zero-byte targets + protected sibling slices + all ancestor dirs
                 kept_keys: set[tuple[str, str]] = {(SMS_DOMAIN, SMS_DB_RELPATH)}
                 for _fid, dom, rel, _blob in zero_targets:
                     kept_keys.add((dom, rel))
-                for _fid, dom, rel, _sz in layout_clone_entries:
+                for _fid, dom, rel, _sz in preserved_clone_entries:
                     kept_keys.add((dom, rel))
+
+                # Include SQLite WAL/SHM companions for any preserved sibling DBs (e.g. AddressBook, CallHistory)
+                companion_clone_additions: list[tuple[str, str, str, int]] = []
+                for dom, rel in list(kept_keys):
+                    if dom == SMS_DOMAIN and rel == SMS_DB_RELPATH:
+                        continue
+                    lower = rel.lower()
+                    if any(lower.endswith(ext) for ext in SQLITE_DB_EXTENSIONS):
+                        for suffix in SQLITE_COMPANION_SUFFIXES:
+                            cand = (dom, f"{rel}{suffix}")
+                            if cand in by_key and cand not in kept_keys:
+                                c_fid, c_flags, c_blob = by_key[cand]
+                                if c_flags == 1 and (source_dir / c_fid[:2] / c_fid).is_file():
+                                    sz = int(parse_mbfile_metadata(c_blob).get("Size") or 0)
+                                    kept_keys.add(cand)
+                                    companion_clone_additions.append((c_fid, dom, f"{rel}{suffix}", sz))
+                                    preserved_bytes += sz
+                preserved_clone_entries.extend(companion_clone_additions)
 
                 required_dirs: set[tuple[str, str]] = set()
                 for dom, rel in list(kept_keys):
@@ -357,16 +404,16 @@ def build_in_place_imessage_shrink(
                     (msg_clean_result.updated_sms_mbfile_blob, sms_file_id),
                 )
 
-                # APFS-clone preserved layout & settings blobs
-                cloned_layout = 0
-                copied_layout = 0
-                for fid, _dom, _rel, _sz in layout_clone_entries:
+                # APFS-clone preserved core sibling & layout/settings blobs
+                cloned_preserved = 0
+                copied_preserved = 0
+                for fid, _dom, _rel, _sz in preserved_clone_entries:
                     src_blob = source_dir / fid[:2] / fid
                     dst_blob = output_dir / fid[:2] / fid
                     if clone_or_copy_file(src_blob, dst_blob) == "clone":
-                        cloned_layout += 1
+                        cloned_preserved += 1
                     else:
-                        copied_layout += 1
+                        copied_preserved += 1
 
                 # Write 0-byte encrypted/plain overwrites and update their MBFile Size & Digest
                 total_z = len(zero_targets)
@@ -398,7 +445,7 @@ def build_in_place_imessage_shrink(
                 if not integrity or integrity[0] != "ok":
                     raise RuntimeError(f"In-place Manifest.db failed integrity check: {integrity}")
 
-                kept_files = 1 + len(zero_targets) + len(layout_clone_entries)
+                kept_files = 1 + len(zero_targets) + len(preserved_clone_entries)
                 kept_dirs = sum(1 for k in kept_keys if by_key[k][1] == 2)
                 has_system_files = any(
                     d in ("KeychainDomain", "SystemPreferencesDomain", "RootDomain")
@@ -461,20 +508,24 @@ def build_in_place_imessage_shrink(
     verification = verify_backup(output_dir, password=password)
     emit(100.0, "In-Place iMessage Shrink backup built and verified!")
 
+    in_place_slices = ["messages", *IN_PLACE_PROTECTED_SLICES]
+    if preserve_layout_settings:
+        in_place_slices.append("layout_settings")
+
     return PruneResult(
         source_dir=str(source_dir),
         output_dir=str(output_dir),
         is_encrypted=is_encrypted,
-        selected_slices=(["messages", "layout_settings"] if preserve_layout_settings else ["messages"]),
+        selected_slices=sorted(set(in_place_slices)),
         selected_apps=[],
         kept_files=kept_files,
         kept_directories=kept_dirs,
         kept_symlinks=0,
         dropped_rows=len(delete_keys),
-        kept_bytes=len(msg_clean_result.updated_sms_db_bytes) + layout_bytes,
+        kept_bytes=len(msg_clean_result.updated_sms_db_bytes) + preserved_bytes,
         dropped_bytes=reclaimed_bytes,
-        cloned_blobs=cloned_layout,
-        copied_blobs=1 + len(zero_targets) + copied_layout,
+        cloned_blobs=cloned_preserved,
+        copied_blobs=1 + len(zero_targets) + copied_preserved,
         has_system_files=has_system_files,
         warnings=warnings,
         verification=verification,
@@ -861,7 +912,12 @@ def verify_backup(backup_dir: Path, password: Optional[str] = None) -> dict[str,
     sqlite_ok = False
     domains_present: set[str] = set()
 
-    with open_decrypted_manifest_db(backup_dir, password=password) as (sqlite_path, encrypted, _):
+    with open_decrypted_manifest_with_keybag(backup_dir, password=password) as (
+        sqlite_path,
+        encrypted,
+        _,
+        keybag,
+    ):
         is_encrypted = encrypted
         checks.append({
             "name": "Manifest encryption & keybag",
@@ -882,15 +938,16 @@ def verify_backup(backup_dir: Path, password: Optional[str] = None) -> dict[str,
             if not sqlite_ok:
                 errors.append(f"SQLite integrity check failed: {res}")
 
-            rows = conn.execute("SELECT fileID, domain, relativePath, flags FROM Files").fetchall()
+            rows = conn.execute("SELECT fileID, domain, relativePath, flags, file FROM Files").fetchall()
             dir_keys = {
                 (domain, rel_path or "")
-                for _fid, domain, rel_path, flags in rows
+                for _fid, domain, rel_path, flags, _blob in rows
                 if int(flags) == 2
             }
             dir_count = len(dir_keys)
 
-            for file_id, domain, rel_path, flags in rows:
+            sms_row: Optional[tuple[str, bytes]] = None
+            for file_id, domain, rel_path, flags, file_blob in rows:
                 rel = rel_path or ""
                 flags_int = int(flags)
                 domains_present.add(domain)
@@ -898,10 +955,49 @@ def verify_backup(backup_dir: Path, password: Optional[str] = None) -> dict[str,
                     file_count += 1
                     if not (backup_dir / file_id[:2] / file_id).is_file():
                         missing_blobs += 1
+                    if domain == SMS_DOMAIN and rel == SMS_DB_RELPATH and file_blob:
+                        sms_row = (file_id, file_blob)
                     for anc in _ancestor_paths(rel):
                         if anc and (domain, anc) not in dir_keys:
                             missing_parents += 1
                             break
+
+            # Extra deep check: if sms.db is present, verify it decrypts and passes SQLite integrity_check
+            if sms_row is not None:
+                sms_fid, sms_blob = sms_row
+                sms_blob_path = backup_dir / sms_fid[:2] / sms_fid
+                if sms_blob_path.is_file():
+                    try:
+                        raw = sms_blob_path.read_bytes()
+                        if encrypted:
+                            assert keybag is not None
+                            enc_key = extract_mbfile_encryption_key(sms_blob)
+                            plain_sms = decrypt_backup_file_bytes(raw, enc_key, keybag) if enc_key else raw
+                        else:
+                            plain_sms = raw
+                        if plain_sms.startswith(b"SQLite format 3\x00"):
+                            with tempfile.NamedTemporaryFile(suffix=".db", delete=True) as tf:
+                                tf.write(plain_sms)
+                                tf.flush()
+                                with closing(sqlite3.connect(f"file:{tf.name}?mode=ro", uri=True)) as sconn:
+                                    s_ok = sconn.execute("PRAGMA integrity_check").fetchone()
+                                    passed_sms = bool(s_ok and s_ok[0] == "ok")
+                            checks.append({
+                                "name": "Messages database (sms.db) integrity",
+                                "passed": passed_sms,
+                                "detail": "Decrypted & SQLite PRAGMA integrity_check = ok"
+                                if passed_sms
+                                else f"Failed: {s_ok}",
+                            })
+                            if not passed_sms:
+                                errors.append(f"sms.db SQLite integrity check failed: {s_ok}")
+                    except Exception as exc:
+                        checks.append({
+                            "name": "Messages database (sms.db) integrity",
+                            "passed": False,
+                            "detail": f"Decrypt/read error: {exc}",
+                        })
+                        errors.append(f"Failed to verify sms.db: {exc}")
 
     checks.append({
         "name": "All manifest blobs present on disk",

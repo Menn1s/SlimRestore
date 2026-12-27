@@ -25,16 +25,17 @@ cd /Users/dennis/Projects/iPhoneBackupSlicer
 ./build_app.sh
 ```
 
-## Recommended Workflow (iPhone 16 Pro / iOS 27.0.1)
+## Recommended Workflow (iOS 17–27+)
 
-1. **Step 1 — Connect & Back Up:** Plug in via USB-C, unlock, tap **Trust**. Click **Enable Encrypted Backup** if encryption is OFF (needed for Keychain, Apple Passwords, and Wi-Fi passwords), then click **Start Full Backup** (or select an existing Finder backup).
-2. **Step 2 — Pick Data Slices:** Enter your backup password (held in memory only). Keep **Photos & Videos**, **Messages**, **Keychain & Saved Passwords**, and **Wi-Fi Networks & Bluetooth** checked (and optionally **Contacts** or 1–2 specific third-party apps). Leave **Notes** unchecked if Notes sync via iCloud.
-3. **Step 3 — Build Pruned Backup:** Click **Build & Verify Pruned Backup** and confirm all verification checks pass.
-4. **Step 4 — Wipe & Restore:**
-   - On iPhone: **Settings → General → Transfer or Reset iPhone → Erase All Content and Settings**.
-   - Go through minimal Hello setup (skip restoring a backup / skip signing into iCloud for now so Find My is off), land on the clean Home Screen, plug in USB-C, and tap **Trust**.
-   - Click **Restore Pruned Backup to iPhone**.
-   - **Important after reboot:** If iOS shows the **Partial Setup** screen, tap the smaller **Continue with Partial Setup** link (NOT *Erase and Start Over*). Then sign into iCloud to sync your Notes and re-enable Find My iPhone.
+1. **Step 1 — Back Up or Pick:** Plug in via USB-C, unlock, tap **Trust**. Click **Enable Encrypted Backup** if encryption is OFF (needed for Keychain, Apple Passwords, and Wi-Fi passwords), then click **Start Full Backup** (automatically saves to a timestamped folder if a backup already exists so nothing is overwritten).
+2. **Step 2 — Choose What to Keep:** Enter your backup password (held in memory only). Choose either:
+   - **Custom Backup Restore:** Click **All Core Data (No iMessage Images) ★** (or cherry-pick slices & third-party apps). PosterBoard wallpaper & Focus caches are automatically excluded so the wallpaper gallery never deadlocks.
+   - **Quick iMessage Photo Shrink (No Wipe):** Shrinks iMessage images/videos to 0 bytes while preserving all texts, stickers, Contacts, Keychain, Wi-Fi, Health, Safari, Wallet & Home Screen icon layout.
+3. **Step 3 — Build & Verify:** Click **Build & Verify** and confirm all checks pass (including `Manifest.db` and `sms.db` SQLite integrity).
+4. **Step 4 — Restore to iPhone:**
+   - Review the **Live Device Readiness Checks** (unlocked/activated, iOS version compatible, Find My OFF, verified current build).
+   - For **Erase iPhone First**: erase via **Settings → General → Transfer or Reset iPhone → Erase All Content and Settings**, complete minimal Hello setup without signing in or restoring, plug in USB-C, tap **Trust**, and click **Restore**.
+   - **Important after reboot:** If iOS shows the **Partial Setup** screen, tap the smaller **Continue with Partial Setup** link (NOT *Erase and Start Over*). Then sign into iCloud to sync Notes and re-enable Find My iPhone & Stolen Device Protection.
 
 ## Standalone CLI
 

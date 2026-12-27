@@ -2,6 +2,21 @@
 
 All notable changes to **iPhone Backup Slicer** are documented in this file.
 
+## [0.3.0] - 2026-12-27
+
+### Added
+- **Guided, User-Friendly Wizard Redesign** (`app/Sources/ContentView.swift`, `Models.swift`, `AppState.swift`):
+  - Step 1: Added plain-English **How Backup Slicer Works** 4-step overview, live **Find My** & **Unactivated/Setup** badges, Mac free disk space check, **Full Backup** vs **Pruned Output** labels, and timestamped backup folders so existing full backups are never overwritten.
+  - Step 2: Replaced compact mode picker with plain-English **Goal Cards** (**Custom Backup Restore** vs **Quick iMessage Photo Shrink (No Wipe)**) and clear explainers for what stays protected vs what is excluded.
+  - Step 3: Added **What This Build Will Do** plain-English summary card and a **Stale Selections** warning whenever choices change after building.
+  - Step 4: Added **Live Device Readiness Checks** (unlocked/activated status, `iPhone iOS >= Backup iOS` compatibility, live Find My OFF verification with inline Stolen Device Protection instructions, and verified non-stale build check) plus an explicit **Restore Style** selector (**Erase iPhone First** vs **Keep Installed Apps**).
+- **Deep `sms.db` Integrity Check in `verify_backup()`** (`backend/slicer/pruner.py`): Automatically decrypts `HomeDomain/Library/SMS/sms.db` and runs SQLite `PRAGMA integrity_check` before allowing restore.
+- **2-Level Backup Discovery** (`backend/slicer/manifest.py`): Discovers timestamped `backup-YYYYMMDD-HHmm/<udid>` backups and tags pruned outputs (`is_pruned`).
+
+### Fixed
+- **Protected Sibling Slices in Quick iMessage Shrink** (`backend/slicer/pruner.py`): Automatically clones Contacts, Keychain, Wi-Fi/Bluetooth, Call History, Health, Calendars, Voice Memos, Safari, and Wallet (plus SQLite WAL/SHM companions) during In-Place Shrink so iOS 27's per-domain `HomeDomain` replacement never wipes sibling core data.
+- **Pre-Restore Safety Guards in `restore_pruned_backup()`** (`backend/slicer/device.py`): Fails fast with clear actionable messages if the iPhone is `Unactivated`, running an older iOS version than the backup, or still has Find My iPhone enabled.
+
 ## [0.2.5] - 2026-12-24
 
 ### Improved

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import plistlib
+import shutil
 import sqlite3
 import tempfile
 from contextlib import closing
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from packaging.version import InvalidVersion, Version
 from pymobiledevice3 import usbmux
 from pymobiledevice3.lockdown import create_using_usbmux
 from pymobiledevice3.services.afc import AfcService
@@ -102,6 +104,12 @@ async def list_connected_devices() -> list[dict[str, Any]]:
                     avail_data = int(disk_usage.get("TotalDataAvailable") or 0)
                 used_data = max(0, total_data - avail_data)
 
+                activation_state = str(vals.get("ActivationState") or "Unknown")
+                try:
+                    mac_free_bytes = int(shutil.disk_usage(Path.home()).free)
+                except OSError:
+                    mac_free_bytes = 0
+
                 results.append({
                     "udid": str(lockdown.udid or dev.serial),
                     "connection_type": str(dev.connection_type),
@@ -116,6 +124,8 @@ async def list_connected_devices() -> list[dict[str, Any]]:
                     "used_data_bytes": used_data,
                     "will_encrypt": will_encrypt,
                     "find_my_enabled": find_my_enabled,
+                    "activation_state": activation_state,
+                    "mac_free_bytes": mac_free_bytes,
                 })
         except Exception as exc:
             results.append({
@@ -132,6 +142,8 @@ async def list_connected_devices() -> list[dict[str, Any]]:
                 "used_data_bytes": 0,
                 "will_encrypt": False,
                 "find_my_enabled": None,
+                "activation_state": "Locked",
+                "mac_free_bytes": 0,
                 "error": str(exc),
             })
 
@@ -374,6 +386,38 @@ async def restore_pruned_backup(
                 progress_callback(val, f"Restoring selected data to iPhone ({val:.1f}%)...")
 
     async with await create_using_usbmux(serial=udid, autopair=True) as lockdown:
+        vals = lockdown.all_values or {}
+        activation_state = str(vals.get("ActivationState") or "")
+        if activation_state == "Unactivated":
+            raise RuntimeError(
+                "Your iPhone is currently on the Setup/Activation screen or locked after restart. "
+                "Finish tapping through to the unlocked Home Screen, replug USB-C, and tap Trust before restoring."
+            )
+
+        device_ios = str(vals.get("ProductVersion") or "")
+        try:
+            manifest_data = plistlib.loads((backup_dir / "Manifest.plist").read_bytes())
+            backup_ios = str(manifest_data.get("Lockdown", {}).get("ProductVersion") or "")
+            if device_ios and backup_ios and Version(device_ios) < Version(backup_ios):
+                raise RuntimeError(
+                    f"iOS version mismatch: this backup is from iOS {backup_ios}, which cannot be restored "
+                    f"onto an older iOS {device_ios} device. Update your iPhone to iOS {backup_ios}+ first."
+                )
+        except InvalidVersion:
+            pass
+
+        try:
+            fmip = await lockdown.get_value("com.apple.fmip", "IsAssociated")
+            if fmip is True:
+                raise RuntimeError(
+                    "Find My iPhone is currently ON. Turn off Find My iPhone in Settings → [Your Name] → Find My "
+                    "(disable Stolen Device Protection under Face ID & Passcode first if prompted), then retry."
+                )
+        except RuntimeError:
+            raise
+        except Exception:
+            pass
+
         async with SlicerMobilebackup2Service(lockdown) as mb2:
             await mb2.restore_with_camera_roll_option(
                 backup_directory=parent_dir,

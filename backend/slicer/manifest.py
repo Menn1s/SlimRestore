@@ -497,14 +497,34 @@ def read_backup_summary(backup_dir: Path) -> dict[str, Any]:
     }
 
 
+def _is_pruned_backup_path(resolved: Path) -> bool:
+    return "iPhoneBackupSlicer-Output" in resolved.parts or any(
+        p.startswith("sliced-") for p in resolved.parts
+    )
+
+
 def discover_local_backups(extra_roots: Optional[list[Path]] = None) -> list[dict[str, Any]]:
-    """Find iOS backups in macOS's default MobileSync folder and any additional roots."""
+    """Find iOS backups (1 or 2 levels deep) in mobile backup roots and sliced output roots."""
     roots = [DEFAULT_MACOS_BACKUP_ROOT]
     if extra_roots:
         roots.extend(extra_roots)
 
     seen: set[Path] = set()
     backups: list[dict[str, Any]] = []
+
+    def _try_add(candidate: Path) -> None:
+        resolved = candidate.resolve()
+        if resolved in seen:
+            return
+        if (candidate / "Manifest.plist").is_file() and (candidate / "Manifest.db").is_file():
+            seen.add(resolved)
+            try:
+                summary = read_backup_summary(candidate)
+                summary["is_pruned"] = _is_pruned_backup_path(resolved)
+                backups.append(summary)
+            except Exception:
+                pass
+
     for root in roots:
         if not root.is_dir():
             continue
@@ -515,15 +535,16 @@ def discover_local_backups(extra_roots: Optional[list[Path]] = None) -> list[dic
         for child in children:
             if not child.is_dir():
                 continue
-            resolved = child.resolve()
-            if resolved in seen:
-                continue
             if (child / "Manifest.plist").is_file() and (child / "Manifest.db").is_file():
-                seen.add(resolved)
+                _try_add(child)
+            else:
                 try:
-                    backups.append(read_backup_summary(child))
-                except Exception:
+                    grandchildren = list(child.iterdir())
+                except PermissionError:
                     continue
+                for grandchild in grandchildren:
+                    if grandchild.is_dir():
+                        _try_add(grandchild)
 
     backups.sort(key=lambda item: item.get("last_backup_date") or "", reverse=True)
     return backups

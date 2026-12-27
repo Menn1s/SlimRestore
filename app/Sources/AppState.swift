@@ -8,6 +8,8 @@ final class AppState: ObservableObject {
 
     @Published var currentStep: WizardStep = .connectAndBackup
     @Published var operationMode: OperationMode = .cleanSlate
+    @Published var restoreStrategy: RestoreStrategy = .eraseFirst
+    @Published var showPrunedBackupsInStep1: Bool = false
 
     // Step 1: Devices & Backups
     @Published var devices: [ConnectedDevice] = []
@@ -40,6 +42,7 @@ final class AppState: ObservableObject {
     // Step 3: Pruned Build & Verification
     @Published var prunedOutputDir: String = ""
     @Published var pruneResult: PruneOutput?
+    @Published var lastBuiltFingerprint: String = ""
 
     // Step 4: Restore Settings
     @Published var restorePreserveSettings: Bool = true
@@ -102,9 +105,87 @@ final class AppState: ObservableObject {
     }
 
     var isNoWipeRestore: Bool {
-        // Any restore with RemoveItemsNotRestored=false can run without erasing the iPhone
-        // (keeping installed third-party apps untouched) or on a freshly wiped iPhone.
-        isInPlaceResult || isLayoutOnlyResult || !restoreRemoveMissing
+        if isInPlaceResult || isLayoutOnlyResult {
+            return true
+        }
+        return restoreStrategy == .keepInstalledApps
+    }
+
+    var currentSelectionFingerprint: String {
+        let slices = selectedSliceIDs.sorted().joined(separator: ",")
+        let apps = selectedAppBundleIDs.sorted().joined(separator: ",")
+        return [
+            selectedBackupPath,
+            operationMode.rawValue,
+            slices,
+            apps,
+            String(includePhotoThumbnails),
+            String(stripIMessageImages),
+            String(stripIMessageVideos),
+            String(preserveIMessageStickers),
+            String(deleteEmptyMediaMessages),
+            String(preserveLayoutSettingsInPlace),
+        ].joined(separator: "|")
+    }
+
+    var isPruneResultStale: Bool {
+        pruneResult != nil && !lastBuiltFingerprint.isEmpty && lastBuiltFingerprint != currentSelectionFingerprint
+    }
+
+    var visibleBackupsInStep1: [BackupSummary] {
+        if showPrunedBackupsInStep1 {
+            return discoveredBackups
+        }
+        let fullOnly = discoveredBackups.filter { $0.isPruned != true }
+        return fullOnly.isEmpty ? discoveredBackups : fullOnly
+    }
+
+    var isDeviceUnlockedAndActivated: Bool {
+        guard let dev = selectedDevice else { return false }
+        return dev.error == nil && dev.activationState != "Unactivated"
+    }
+
+    var isFindMyOffOnDevice: Bool? {
+        guard let dev = selectedDevice, let fmip = dev.findMyEnabled else { return nil }
+        return !fmip
+    }
+
+    var isIOSVersionCompatible: Bool {
+        guard let dev = selectedDevice,
+              dev.error == nil,
+              let backupVer = analysis?.summary.productVersion ?? selectedBackupSummary?.productVersion
+        else { return true }
+        return AppState.compareVersions(dev.productVersion, backupVer) >= 0
+    }
+
+    var hasLowMacSpaceForBackup: Bool {
+        guard let dev = selectedDevice,
+              let macFree = dev.macFreeBytes,
+              macFree > 0,
+              dev.usedDataBytes > 0
+        else { return false }
+        return macFree < (dev.usedDataBytes + 2_000_000_000)
+    }
+
+    var selectedSliceTitles: [String] {
+        guard let analysis = analysis else {
+            return selectedSliceIDs.sorted()
+        }
+        return analysis.slices
+            .filter { selectedSliceIDs.contains($0.id) }
+            .map { $0.title }
+    }
+
+    private static func compareVersions(_ lhs: String, _ rhs: String) -> Int {
+        let lp = lhs.split(separator: ".").map { Int($0) ?? 0 }
+        let rp = rhs.split(separator: ".").map { Int($0) ?? 0 }
+        let n = max(lp.count, rp.count)
+        for i in 0..<n {
+            let lv = i < lp.count ? lp[i] : 0
+            let rv = i < rp.count ? rp[i] : 0
+            if lv != rv { return lv < rv ? -1 : 1 }
+        }
+        return 0
     }
 
     var estimatedSelectedBytes: Int64 {
@@ -172,7 +253,8 @@ final class AppState: ObservableObject {
             args += ["--extra-root", slicedRoot]
             let res: DiscoverResponse = try await backend.run(args: args)
             discoveredBackups = res.backups
-            if selectedBackupPath.isEmpty, let first = res.backups.first {
+            if selectedBackupPath.isEmpty,
+               let first = res.backups.first(where: { $0.isPruned != true }) ?? res.backups.first {
                 selectedBackupPath = first.path
                 suggestPrunedOutputPath(for: first.path)
             }
@@ -263,8 +345,23 @@ final class AppState: ObservableObject {
         defer { isBusy = false }
 
         do {
+            // Never overwrite an existing full backup inside backupRootPath/<udid>
+            var effectiveBackupRoot = backupRootPath
+            let existingDeviceBackup = URL(fileURLWithPath: backupRootPath)
+                .appendingPathComponent(dev.udid)
+                .appendingPathComponent("Manifest.db")
+            if FileManager.default.fileExists(atPath: existingDeviceBackup.path) {
+                let fmt = DateFormatter()
+                fmt.dateFormat = "yyyyMMdd-HHmm"
+                let stamp = fmt.string(from: Date())
+                effectiveBackupRoot = URL(fileURLWithPath: backupRootPath)
+                    .appendingPathComponent("backup-\(stamp)")
+                    .path
+                log("Existing backup detected — saving new full backup safely to \(effectiveBackupRoot)/\(dev.udid)", level: .info)
+            }
+
             let res: BackupCreateResponse = try await backend.run(
-                args: ["backup", "--udid", dev.udid, "--backup-root", backupRootPath]
+                args: ["backup", "--udid", dev.udid, "--backup-root", effectiveBackupRoot]
             ) { [weak self] pct, msg in
                 Task { @MainActor in
                     self?.progressPercent = pct
@@ -484,7 +581,16 @@ final class AppState: ObservableObject {
                 }
             }
             pruneResult = result
+            lastBuiltFingerprint = currentSelectionFingerprint
             restoreCompleted = false
+            confirmedBackupSafe = true
+            confirmedFindMyOff = false
+            confirmedPhoneErased = false
+            if result.mode == "in_place_shrink" || isLayoutOnlyResult {
+                restoreStrategy = .keepInstalledApps
+            } else {
+                restoreStrategy = .eraseFirst
+            }
             log(
                 "Pruned backup verified! Kept \(result.keptFiles) files (\(Formatters.bytes(result.keptBytes))), " +
                 "reclaimed \(Formatters.bytes(result.droppedBytes)), APFS cloned \(result.clonedBlobs) blobs.",
