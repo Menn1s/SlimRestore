@@ -1,4 +1,4 @@
-# Slim Restore
+# SlimRestore
 
 AI Slop Disclaimer: This was made with a lot of AI involvement. Except for the fear and pain whenever the backup restores broke or were missing something; I was highly involved for that. I have only tested this on an iPhone 16 pro, iOS 27.3.1
 
