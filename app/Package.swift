@@ -2,16 +2,16 @@
 import PackageDescription
 
 let package = Package(
-    name: "iPhoneBackupSlicer",
+    name: "SlimRestore",
     platforms: [
         .macOS(.v14)
     ],
     products: [
-        .executable(name: "iPhoneBackupSlicer", targets: ["iPhoneBackupSlicer"])
+        .executable(name: "SlimRestore", targets: ["SlimRestore"])
     ],
     targets: [
         .executableTarget(
-            name: "iPhoneBackupSlicer",
+            name: "SlimRestore",
             path: "Sources",
             swiftSettings: [
                 .swiftLanguageMode(.v5)

@@ -498,8 +498,10 @@ def read_backup_summary(backup_dir: Path) -> dict[str, Any]:
 
 
 def _is_pruned_backup_path(resolved: Path) -> bool:
-    return "iPhoneBackupSlicer-Output" in resolved.parts or any(
-        p.startswith("sliced-") for p in resolved.parts
+    return (
+        "SlimRestore-Output" in resolved.parts
+        or "iPhoneBackupSlicer-Output" in resolved.parts
+        or any(p.startswith("sliced-") for p in resolved.parts)
     )
 
 

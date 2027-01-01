@@ -6,7 +6,7 @@ __pycache__/
 
 # SwiftPM / compiled app bundle
 app/.build/
-iPhone Backup Slicer.app/
+*.app/
 
 # macOS & editor clutter
 .DS_Store

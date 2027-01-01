@@ -118,7 +118,7 @@ def _create_synthetic_backup(
     password: str = "TestPass!2026",
     drop_one_blob: bool = False,
 ) -> Path:
-    backup_dir = root / "00008140-001234567890ABCD"
+    backup_dir = root / "00000000-001234567890ABCD"
     backup_dir.mkdir(parents=True, exist_ok=True)
 
     # Entries: (domain, rel_path, flags, payload_bytes)
@@ -210,7 +210,7 @@ def _create_synthetic_backup(
         "IsEncrypted": encrypted,
         "WasPasscodeSet": True,
         "Lockdown": {
-            "DeviceName": "Dennis's iPhone 16 Pro",
+            "DeviceName": "Test iPhone",
             "ProductType": "iPhone17,1",
             "ProductVersion": "27.0.1",
             "BuildVersion": "24A350",
@@ -237,8 +237,8 @@ def _create_synthetic_backup(
     (backup_dir / "Manifest.plist").write_bytes(plistlib.dumps(manifest_plist, fmt=plistlib.FMT_BINARY))
 
     info_plist = {
-        "Device Name": "Dennis's iPhone 16 Pro",
-        "Display Name": "Dennis's iPhone 16 Pro",
+        "Device Name": "Test iPhone",
+        "Display Name": "Test iPhone",
         "Product Type": "iPhone17,1",
         "Product Version": "27.0.1",
         "Build Version": "24A350",
@@ -535,7 +535,7 @@ def _build_realistic_sms_db(db_path: Path) -> None:
 
 def test_encrypted_imessage_strip_images_preserves_texts_and_stickers(tmp_path: Path) -> None:
     pw = "MsgCleanPw!27"
-    src_dir = tmp_path / "src" / "00008140-SMS-TEST"
+    src_dir = tmp_path / "src" / "00000000-SMS-TEST"
     src_dir.mkdir(parents=True, exist_ok=True)
 
     # Build keybag
@@ -636,7 +636,7 @@ def test_encrypted_imessage_strip_images_preserves_texts_and_stickers(tmp_path: 
         "BackupKeyBag": keybag_bytes,
         "ManifestKey": wrapped_manifest_key,
         "Lockdown": {
-            "DeviceName": "Fish Taco",
+            "DeviceName": "Test iPhone",
             "ProductType": "iPhone17,1",
             "ProductVersion": "27.0.1",
             "UniqueDeviceID": src_dir.name,
@@ -647,7 +647,7 @@ def test_encrypted_imessage_strip_images_preserves_texts_and_stickers(tmp_path: 
     (src_dir / "Info.plist").write_bytes(
         plistlib.dumps(
             {
-                "Device Name": "Fish Taco",
+                "Device Name": "Test iPhone",
                 "Target Identifier": src_dir.name,
                 "Product Version": "27.0.1",
                 "Applications": {},
@@ -824,7 +824,7 @@ def test_discover_nested_backups_and_pruned_flag(tmp_path: Path) -> None:
     backups_root = tmp_path / "Backups"
     nested_backup = _create_synthetic_backup(backups_root / "backup-20261227-1200", encrypted=False)
 
-    output_root = tmp_path / "iPhoneBackupSlicer-Output"
+    output_root = tmp_path / "SlimRestore-Output"
     pruned_dir = output_root / "sliced-20261227-1205" / nested_backup.name
     res = prune_backup(
         source_dir=nested_backup,

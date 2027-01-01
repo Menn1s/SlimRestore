@@ -18,7 +18,7 @@ final class AppState: ObservableObject {
     @Published var selectedBackupPath: String = ""
     @Published var backupRootPath: String = {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        return home.appendingPathComponent("iPhoneBackupSlicer-Backups").path
+        return home.appendingPathComponent("SlimRestore-Backups").path
     }()
 
     // Password (kept in memory only; never persisted to disk)
@@ -251,6 +251,13 @@ final class AppState: ObservableObject {
             }
             let slicedRoot = defaultSlicedRoot().path
             args += ["--extra-root", slicedRoot]
+            let home = FileManager.default.homeDirectoryForCurrentUser
+            for legacyName in ["iPhoneBackupSlicer-Backups", "iPhoneBackupSlicer-Output"] {
+                let legacyPath = home.appendingPathComponent(legacyName).path
+                if FileManager.default.fileExists(atPath: legacyPath) {
+                    args += ["--extra-root", legacyPath]
+                }
+            }
             let res: DiscoverResponse = try await backend.run(args: args)
             discoveredBackups = res.backups
             if selectedBackupPath.isEmpty,
@@ -266,7 +273,7 @@ final class AppState: ObservableObject {
 
     func defaultSlicedRoot() -> URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("iPhoneBackupSlicer-Output")
+            .appendingPathComponent("SlimRestore-Output")
     }
 
     func suggestPrunedOutputPath(for sourcePath: String) {

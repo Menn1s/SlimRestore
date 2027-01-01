@@ -1,4 +1,4 @@
-"""JSON/NDJSON CLI entrypoint for iPhone Backup Slicer (drives both CLI usage and SwiftUI GUI)."""
+"""JSON/NDJSON CLI entrypoint for Slim Restore (drives both CLI usage and SwiftUI GUI)."""
 
 from __future__ import annotations
 
@@ -181,7 +181,7 @@ def cmd_restore(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="slicer",
-        description="iPhone Backup Slicer — selective iOS backup creation, pruning, and restore",
+        description="Slim Restore — selective iOS backup creation, pruning, and restore",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 

@@ -1,4 +1,4 @@
-"""iPhone Backup Slicer — selective iOS backup inspection, pruning, and restore."""
+"""Slim Restore — selective iOS backup inspection, pruning, and restore."""
 
 from pathlib import Path
 

@@ -47,7 +47,7 @@ final class BackendRunner: @unchecked Sendable {
             cursor.deleteLastPathComponent()
         }
         // 4. Default workspace location
-        return URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Projects/iPhoneBackupSlicer")
+        return URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Projects/SlimRestore")
     }
 
     func cancelActive() {
