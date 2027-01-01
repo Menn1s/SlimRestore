@@ -33,7 +33,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
 ./build_app.sh
-open "Slim Restore.app"
+open "SlimRestore.app"
 ```
 
 ## Recommended Workflow (iOS 17–27+)
@@ -51,6 +51,6 @@ open "Slim Restore.app"
 
 ## Disclaimer & Trademarks
 
-Slim Restore is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Apple Inc. iPhone, iOS, iCloud, iMessage, Finder, macOS, and SwiftUI are trademarks of Apple Inc.
+SlimRestore is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Apple Inc. iPhone, iOS, iCloud, iMessage, Finder, macOS, and SwiftUI are trademarks of Apple Inc.
 
 Always keep an untouched, verified full backup before modifying or restoring device data. Use this tool at your own risk.

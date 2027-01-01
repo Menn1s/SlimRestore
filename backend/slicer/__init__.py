@@ -1,4 +1,4 @@
-"""Slim Restore — selective iOS backup inspection, pruning, and restore."""
+"""SlimRestore — selective iOS backup inspection, pruning, and restore."""
 
 from pathlib import Path
 

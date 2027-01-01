@@ -3,12 +3,12 @@ set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "$0")" && pwd)"
 APP_SRC="$PROJECT_ROOT/app"
-APP_BUNDLE="$PROJECT_ROOT/Slim Restore.app"
+APP_BUNDLE="$PROJECT_ROOT/SlimRestore.app"
 APP_VERSION="$(tr -d '[:space:]' < "$PROJECT_ROOT/VERSION")"
 BUILD_NUMBER="$(git -C "$PROJECT_ROOT" rev-list --count HEAD 2>/dev/null || echo 1)"
 ARCH="$(uname -m)"
 
-echo "Building Slim Restore (SwiftUI release, $ARCH)..."
+echo "Building SlimRestore (SwiftUI release, $ARCH)..."
 CACHE_DIR="/tmp/slim-restore-modulecache"
 mkdir -p "$CACHE_DIR" "$APP_SRC/.build/release"
 BIN_PATH="$APP_SRC/.build/release/SlimRestore"
@@ -45,7 +45,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>Slim Restore</string>
+    <string>SlimRestore</string>
     <key>CFBundleExecutable</key>
     <string>SlimRestore</string>
     <key>CFBundleIdentifier</key>
@@ -53,7 +53,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>Slim Restore</string>
+    <string>SlimRestore</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

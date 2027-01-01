@@ -63,7 +63,7 @@ private struct SidebarView: View {
                     Image(systemName: "scissors.badge.ellipsis")
                         .font(.title2)
                         .foregroundStyle(.tint)
-                    Text("Slim Restore")
+                    Text("SlimRestore")
                         .font(.headline)
                 }
                 Text("Selective iOS Backup Migration • v\(appVersion)")

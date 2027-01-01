@@ -1,11 +1,11 @@
 # Changelog
 
-All notable changes to **Slim Restore** (formerly *iPhone Backup Slicer*) are documented in this file.
+All notable changes to **SlimRestore** (formerly *iPhone Backup Slicer*) are documented in this file.
 
 ## [0.4.0] - 2027-01-01
 
 ### Changed
-- **Rebranded to Slim Restore (`SlimRestore`):** Updated app bundle (`Slim Restore.app`), bundle ID (`com.local.slim-restore`), SwiftUI window/sidebar titles, `Package.swift`, default `~/SlimRestore-Backups` / `~/SlimRestore-Output` folders (while continuing to discover legacy `~/iPhoneBackupSlicer-*` folders automatically), CLI descriptions, and documentation for a trademark-safe open-source release.
+- **Rebranded to SlimRestore:** Updated app bundle (`SlimRestore.app`), bundle ID (`com.local.slim-restore`), SwiftUI window/sidebar titles, `Package.swift`, default `~/SlimRestore-Backups` / `~/SlimRestore-Output` folders (while continuing to discover legacy `~/iPhoneBackupSlicer-*` folders automatically), CLI descriptions, and documentation for a trademark-safe open-source release.
 - **Universal macOS Architecture Build (`build_app.sh`):** Replaced hardcoded `arm64` target with `$(uname -m)` so Apple Silicon and Intel Macs both build cleanly.
 
 ### Added

@@ -18,7 +18,7 @@ struct SlimRestoreApp: App {
     @StateObject private var state = AppState()
 
     var body: some Scene {
-        WindowGroup("Slim Restore") {
+        WindowGroup("SlimRestore") {
             ContentView()
                 .environmentObject(state)
                 .frame(minWidth: 960, minHeight: 680)
