@@ -1,8 +1,12 @@
 # Slim Restore
 
+AI Slop Disclaimer: This was made with a lot of AI involvement. Except for the fear and pain whenever the backup restores broke or were missing something; I was highly involved for that. I have only tested this on an iPhone 16 pro, iOS 27.3.1
+
 Selectively migrate iOS backups piecemeal (for example, **Photos + Messages + Keychain + Wi-Fi passwords**) onto a freshly erased device while leaving behind accumulated System Data, broken caches, and app bloat.
 
 Built on macOS with a native SwiftUI GUI and a Python (`pymobiledevice3` + `cryptography`) backend, supporting modern iOS (including iOS 17–27+).
+
+I used this mainly to remove images from my massive imessage databases (I still wanted to keep texts over a year old).
 
 ## Features
 
@@ -44,26 +48,9 @@ open "Slim Restore.app"
    - For **Erase Device First**: erase via **Settings → General → Transfer or Reset → Erase All Content and Settings**, complete minimal Hello setup without signing in or restoring, plug in via USB, tap **Trust**, and click **Restore**.
    - **Important after reboot:** If iOS shows the **Partial Setup** screen, tap the smaller **Continue with Partial Setup** link (NOT *Erase and Start Over*). Then sign into iCloud to sync Notes and re-enable Find My & Stolen Device Protection.
 
-## Standalone CLI
-
-```bash
-cd backend
-../.venv/bin/python -m slicer devices
-../.venv/bin/python -m slicer discover
-SLICER_BACKUP_PASSWORD="..." ../.venv/bin/python -m slicer analyze /path/to/backup
-SLICER_BACKUP_PASSWORD="..." ../.venv/bin/python -m slicer prune /path/to/src /path/to/out \
-  --slices photos,messages,keychain,wifi_bluetooth
-SLICER_BACKUP_PASSWORD="..." ../.venv/bin/python -m slicer verify /path/to/out
-```
-
-## Running Tests
-
-```bash
-PYTHONPATH=backend .venv/bin/pytest -v backend/tests/test_slicer.py
-```
 
 ## Disclaimer & Trademarks
 
 Slim Restore is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Apple Inc. iPhone, iOS, iCloud, iMessage, Finder, macOS, and SwiftUI are trademarks of Apple Inc.
 
-Always keep an untouched, verified full backup before modifying or restoring device data. You use this tool at your own risk.
+Always keep an untouched, verified full backup before modifying or restoring device data. Use this tool at your own risk.
